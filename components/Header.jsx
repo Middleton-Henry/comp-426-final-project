@@ -1,3 +1,4 @@
+
 "use client";
 
 import Link from "next/link";
@@ -20,7 +21,7 @@ export default function Header() {
       <span style={{ marginLeft: "auto" }} />
       {loading ? null : session ? (
         <>
-          <span>@{profile?.handle ?? "..."}</span>
+          <span>{profile?.username ?? "..."}</span>
           <button onClick={handleSignOut}>Sign out</button>
         </>
       ) : (

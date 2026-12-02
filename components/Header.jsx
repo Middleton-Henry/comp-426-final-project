@@ -7,6 +7,7 @@ import { useAuth } from "@/context/AuthContext";
 
 export default function Header() {
   const { session, profile, loading, signOut } = useAuth();
+
   const router = useRouter();
 
   const handleSignOut = async () => {

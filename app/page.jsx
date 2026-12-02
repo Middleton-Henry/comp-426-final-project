@@ -1,5 +1,17 @@
+"use client";
+
+import Header from "@/components/Header";
+import { useEffect } from "react";
+
 export default function Home() {
-  return (<>
+  useEffect(() => {
+    fetch("/api/user/id")
+    .then(response => console.log(response));
+  }, []);
+
+  return (
+  <>
+  <Header />
   <h1>Home</h1>
     <h2>About us:</h2>
     <p>

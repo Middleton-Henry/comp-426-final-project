@@ -4,13 +4,13 @@ import { usersTable } from "@/src/db/schema";
 
 // create new user with id
 export async function POST(request: NextRequest) {
-    try {
-        const data = await request.json()
+    const {id, username} = await request.json();
 
-        const [returnValue] = await db.insert(usersTable).values({id : data.id, username : data.username}).returning({id : usersTable.id});
+    const data = await db.insert(usersTable).values({id : id, username : username}).returning({id : usersTable.id});
 
-        return Response.json({id : returnValue.id,});
-    } catch (err) {
-        return Response.json({ error: "Failed to create user." }, { status: 500 });
+    if (data == undefined) {
+        return Response.json({ error: "Error adding user." }, { status: 500 });
+    } else {
+        return Response.json(data);
     }
 }

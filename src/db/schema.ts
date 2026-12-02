@@ -25,7 +25,7 @@ export const savesTable = pgTable("saves", {
   }),
   gameVersion: text("game_version"),
   uploadDate: timestamp("upload_date").notNull(),
-  fileUrl: timestamp("file_url").notNull(),
+  fileUrl: text("file_url").notNull(),
 });
 
 export const favoritesTable = pgTable("favorites", {

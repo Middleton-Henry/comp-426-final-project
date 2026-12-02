@@ -37,7 +37,7 @@ export function AuthProvider({ children }) {
     supabase
       .from("users")
       .select("*")
-      .eq("auth_user_id", userId)
+      .eq("user_id", userId)
       .single()
       .then(({ data, error }) => {
         if (error) console.error("User fetch failed:", error.message);

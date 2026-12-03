@@ -1,5 +1,7 @@
 "use client"
 
+import Header from "@/components/Header";
+
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
@@ -16,6 +18,8 @@ export default function BrowseGames() {
   }, []);
 
   return (
+    <>
+    <Header/>
     <main>
       <h1>Games</h1>
 
@@ -26,5 +30,6 @@ export default function BrowseGames() {
       })}
       
     </main>
+    </>
   );
 }

@@ -9,7 +9,7 @@ export default function Home() {
 
   return (
   <>
-  <Header />
+  <Header/>
   <h1>Home</h1>
     <h2>About us:</h2>
     <p>

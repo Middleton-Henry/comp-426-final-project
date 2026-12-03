@@ -3,9 +3,12 @@ import { db } from "@/src/db/index"
 
 // return data for user by id
 export async function GET(request: NextRequest, { params }: { params: { id: string } }) {
-    const param = await params;
-    const data = await db.query.usersTable.findFirst({where: {id : param.id}});
-    console.log(data)
-
-    return Response.json({id: data?.id, username: data?.username});
+    const parameters = await params;
+    const data = await db.query.usersTable.findFirst({where: {id : parameters.id}});
+    
+    if (data == undefined) {
+        return Response.json({ error: "Error getting user." }, { status: 500 })
+    } else {
+        return Response.json(data);
+    }
 }

@@ -1,6 +1,7 @@
 "use client"
 
 import Header from "@/components/Header";
+import { supabase } from "@/lib/supabase";
 
 
 import { useRouter } from "next/navigation";
@@ -19,6 +20,27 @@ export default function BrowseGames() {
     .catch((error) => console.error("Failed to load games:", error));
 
   }, []);
+
+  const toggleFavorite = (id: number) => {
+    supabase.auth.getSession().then(({data}) => {
+      if(!data.session) {
+        return;
+      }
+
+      const userId = data.session.user.id;
+      const gameId = id;
+
+      fetch("api/favorites", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({gameId, userId}),
+    });
+    });
+    return;
+  
+  }
 
   return (
     <>
@@ -42,7 +64,10 @@ export default function BrowseGames() {
               <button
                 className="favorite-button"
 
-                  onClick={() => {console.log({title} + "has been favorited")}}
+                  onClick={() => {
+                    console.log({title} + "has been favorited");
+                    toggleFavorite(id);
+                  }}
 
                 aria-label={"Favorite " + title} title="Favorite">☆
               </button>

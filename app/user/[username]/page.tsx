@@ -10,6 +10,7 @@ export default function User() {
     const [userData, setUserData] = useState<string>("");
     const [userID, setUserID] = useState("");
     const [saves, setSaves] = useState([]);
+    const [favorites, setFavorites] = useState([]);
 
     useEffect(() => {
         fetch("../api/username/" + username)
@@ -20,10 +21,19 @@ export default function User() {
 
             return id;
         })
-        .then((id) => fetch("../api/user/saves/" + id)
-        .then((result) => result.json())
-        .then((result) => setSaves(result))
-        .catch((error) => console.error("Failed to load saves: ", error)));
+        .then((id) => {
+            fetch("../api/user/saves/" + id)
+            .then((result) => result.json())
+            .then((result) => setSaves(result))
+            .catch((error) => console.error("Failed to load saves: ", error));
+
+            fetch("../api/favorites/" + id)
+            .then((result) => result.json())
+            .then((result) => setFavorites(result))
+            .catch((error) => console.error("Failed to load faves: ", error));
+        });
+
+
     }, []);
 
     return (

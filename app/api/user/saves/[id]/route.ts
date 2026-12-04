@@ -3,8 +3,8 @@ import { db } from "@/src/db/index"
 
 // return data for save by user id
 export async function GET(request: NextRequest, { params }: { params: { id: string } }) {
-    const parameters = await params;
-    const data = await db.query.savesTable.findMany({where: {userId : parameters.id}});
+    const {id } = await params;
+    const data = await db.query.savesTable.findMany({where: {userId : id}});
     
     if (data == undefined) {
         return Response.json({ error: "Error getting saves." }, { status: 500 })

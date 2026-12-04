@@ -255,3 +255,42 @@ button.danger {
   color: var(--text-muted);
   font-size: 0.875rem;
 }
+
+/* User Page */
+
+.post-container {
+  margin-top: 20px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.post-category-left {
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-top-left-radius: var(--radius);
+  border-bottom-left-radius: var(--radius);
+  display: flex;
+  justify-content: center;
+  width: 50%;
+}
+
+.post-category-right {
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-top-right-radius: var(--radius);
+  border-bottom-right-radius: var(--radius);
+  display: flex;
+  justify-content: center;
+  width: 50%;
+}
+
+.post-category-text { 
+  margin: 10px;
+  color: var(--text);
+  user-select: none;
+}
+.post-category-text:hover { 
+  margin: 10px;
+  color: var(--primary-hover);
+}

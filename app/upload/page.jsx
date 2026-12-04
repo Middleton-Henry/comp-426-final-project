@@ -1,54 +1,159 @@
-"use client"
+"use client";
 
 import Header from "@/components/Header";
-
-
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/context/AuthContext";
 
-export default function UploadSave() {
+// Levenshtein search function (allows for typos)
+function levenshteinDistance(a, b) {
+  const matrix = Array.from(
+    { length: a.length + 1 },
+    () => Array(b.length + 1).fill(0)
+  );
 
+  for (let i = 0; i <= a.length; i++) matrix[i][0] = i;
+  for (let j = 0; j <= b.length; j++) matrix[0][j] = j;
+
+  for (let i = 1; i <= a.length; i++) {
+    for (let j = 1; j <= b.length; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+
+      matrix[i][j] = Math.min(
+        matrix[i - 1][j] + 1,
+        matrix[i][j - 1] + 1,
+        matrix[i - 1][j - 1] + cost
+      );
+    }
+  }
+
+  return matrix[a.length][b.length];
+}
+
+function fuzzyWordMatch(query, target) {
+  if (target.includes(query)) return true;
+
+  const distance = levenshteinDistance(query, target);
+
+  const maxDistance =
+    query.length <= 3 ? 1 :
+    query.length <= 6 ? 2 :
+    query.length <= 10 ? 3 : 4;
+
+  return distance <= maxDistance;
+}
+
+function fuzzyMatchScore(query, title) {
+  const normalizedQuery = query.toLowerCase().trim();
+  const normalizedTitle = title.toLowerCase().trim();
+
+  if (!normalizedQuery) return 0;
+
+  // Exact matches and ordinary partial matches rank highest.
+  if (normalizedTitle === normalizedQuery) return 0;
+  if (normalizedTitle.startsWith(normalizedQuery)) return 0.1;
+  if (normalizedTitle.includes(normalizedQuery)) return 0.2;
+
+  const queryWords = normalizedQuery.split(/\s+/);
+  const titleWords = normalizedTitle.split(/\s+/);
+
+  let totalScore = 0;
+
+  for (const queryWord of queryWords) {
+    let bestScore = Infinity;
+
+    for (const titleWord of titleWords) {
+      const distance = levenshteinDistance(queryWord, titleWord);
+      const score = distance / Math.max(queryWord.length, titleWord.length);
+
+      if (fuzzyWordMatch(queryWord, titleWord)) {
+        bestScore = Math.min(bestScore, score);
+      }
+    }
+
+    if (bestScore === Infinity) return Infinity;
+
+    totalScore += bestScore;
+  }
+
+  return totalScore / queryWords.length;
+}
+
+export default function UploadSave() {
   const router = useRouter();
   const { session } = useAuth();
 
-  let [games, setGames] = useState([]);
-  let [gameSearch, setGameSearch] = useState("");
-  let [selectedGame, setSelectedGame] = useState(null);
-  let [showGameDropdown, setShowGameDropdown] = useState(false);
+  // Games
+  const [games, setGames] = useState([]);
+  const [gameSearch, setGameSearch] = useState("");
+  const [selectedTitle, setSelectedTitle] = useState("");
+  const [showGameDropdown, setShowGameDropdown] = useState(false);
 
-  let [showNewGame, setShowNewGame] = useState(false);
-  let [newTitle, setNewTitle] = useState("");
-  let [newPlatform, setNewPlatform] = useState("");
+  // Selected game/platform record
+  const [selectedGame, setSelectedGame] = useState(null);
+  const [platformChoice, setPlatformChoice] = useState("");
 
-  let [existingVersions, setExistingVersions] = useState([]);
-  let [versionChoice, setVersionChoice] = useState("__new__");
-  let [customVersion, setCustomVersion] = useState("");
+  // Add new game
+  const [showNewGame, setShowNewGame] = useState(false);
+  const [newTitle, setNewTitle] = useState("");
+  const [newPlatform, setNewPlatform] = useState("");
 
-  let [description, setDescription] = useState("");
-  let [file, setFile] = useState(null);
-  let [status, setStatus] = useState("");
+  // Add new platform
+  const [showNewPlatform, setShowNewPlatform] = useState(false);
+  const [newPlatformName, setNewPlatformName] = useState("");
 
+  // Versions
+  const [existingVersions, setExistingVersions] = useState([]);
+  const [versionChoice, setVersionChoice] = useState("");
+  const [showNewVersion, setShowNewVersion] = useState(false);
+  const [newVersionName, setNewVersionName] = useState("");
+
+  // File and upload
+  const [description, setDescription] = useState("");
+  const [file, setFile] = useState(null);
+  const [status, setStatus] = useState("");
+
+  // Load games
   useEffect(() => {
     fetch("/api/games")
-    .then((result) => result.json())
-    .then((result) => {
-      if (Array.isArray(result)) {
-        setGames(result);
-      }
-    })
-    .catch((error) => console.error("Failed to load games:", error));
-
+      .then((result) => result.json())
+      .then((result) => {
+        if (Array.isArray(result)) {
+          setGames(result);
+        }
+      })
+      .catch((error) => {
+        console.error("Failed to load games:", error);
+      });
   }, []);
 
-  useEffect(() => {
-    if (!selectedGame?.id) {
-      setExistingVersions([]);
-      setVersionChoice("__new__");
-      return;
-    }
+  // Get platforms belonging to selected title
+  const availablePlatforms = [
+    ...new Set(
+      games
+        .filter((game) => game.title === selectedTitle)
+        .map((game) => game.platform || "Unknown")
+    ),
+  ];
 
-    fetch("/api/games/" + selectedGame.id + "/saves")
+  const isGameSelected = Boolean(selectedGame?.id);
+
+  // Load versions when game/platform changes
+  useEffect(() => {
+  if (!selectedGame?.id) {
+    setExistingVersions([]);
+    setVersionChoice("");
+    setShowNewVersion(false);
+    setNewVersionName("");
+    return;
+  }
+
+  setExistingVersions([]);
+  setVersionChoice("");
+  setShowNewVersion(false);
+  setNewVersionName("");
+
+  fetch("/api/games/" + selectedGame.id + "/saves")
     .then((result) => result.json())
     .then((result) => {
       if (!Array.isArray(result)) {
@@ -57,87 +162,235 @@ export default function UploadSave() {
       }
 
       const versions = [];
+
       for (const save of result) {
         const ver = save.gameVersion ?? save.game_version;
+
         if (ver && !versions.includes(ver)) {
           versions.push(ver);
         }
       }
 
       setExistingVersions(versions);
-      setVersionChoice(versions.length > 0 ? versions[0] : "__new__");
-      setCustomVersion("");
+
+      // Automatically select the first existing version.
+      setVersionChoice(versions[0] || "");
     })
-    .catch((error) => console.error("Failed to load game versions:", error));
+    .catch((error) => {
+      console.error("Failed to load game versions:", error);
+    });
+}, [selectedGame]);
 
-  }, [selectedGame]);
+  // Filter game titles
+  const filteredGames = [
+      ...new Set(
+        games.map((game) => game.title)
+      ),
+    ]
+      .map((title) => ({
+        title,
+        score: fuzzyMatchScore(gameSearch, title),
+      }))
+      .filter((game) => game.score < Infinity)
+      .sort((a, b) => a.score - b.score)
+      .map((game) => game.title);
 
-  const filteredGames = games.filter((game) => {
-    const query = gameSearch.trim().toLowerCase();
-    if (!query) {
-      return true;
-    }
-    const titleMatch = (game.title || "").toLowerCase().includes(query);
-    const platformMatch = (game.platform || "").toLowerCase().includes(query);
-    return titleMatch || platformMatch;
-  });
+  // Select a game title
+  const handleSelectTitle = (title) => {
+    setSelectedTitle(title);
+    setGameSearch(title);
 
-  const isGameSelected = Boolean(selectedGame?.id);
+    // Require platform selection again
+    setSelectedGame(null);
+    setPlatformChoice("");
 
-  const handleSelectGame = (game) => {
-    setSelectedGame(game);
-    setGameSearch(`${game.title} (${game.platform || "Unknown"})`);
     setShowGameDropdown(false);
     setShowNewGame(false);
+    setShowNewPlatform(false);
+
     setStatus("");
   };
 
-  const handleCreateGame = async () => {
-  const trimmedTitle = newTitle.trim();
-  const trimmedPlatform = newPlatform.trim();
+  // Select a platform
+  const handleSelectPlatform = (platform) => {
+    const game = games.find(
+      (game) =>
+        game.title === selectedTitle &&
+        (game.platform || "Unknown") === platform
+    );
 
-  if (!trimmedTitle) {
-    setStatus("Please enter a game title.");
-    return;
-  }
+    setPlatformChoice(platform);
+    setSelectedGame(game || null);
 
-  setStatus("Adding game...");
+    setShowNewPlatform(false);
+    setNewPlatformName("");
+    setStatus("");
+  };
 
-  try {
-    const response = await fetch("/api/games", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        title: trimmedTitle,
-        platform: trimmedPlatform || null,
-      }),
-    });
+  //version helper
+  const handleCreateVersion = () => {
+    const trimmedVersion = newVersionName.trim();
 
-    const rawText = await response.text();
-    const data = rawText ? JSON.parse(rawText) : {};
-
-    if (!response.ok || data.error) {
-      setStatus(data.error || `Request failed (${response.status})`);
+    if (!selectedGame?.id) {
+      setStatus("Please select a game and platform first.");
       return;
     }
 
-    const newGame = Array.isArray(data) ? data[0] : data;
-    setGames((prev) => [...prev, newGame]);
-    setSelectedGame(newGame);
-    setGameSearch(`${newGame.title} (${newGame.platform || "Unknown"})`);
-    setNewTitle("");
-    setNewPlatform("");
-    setShowNewGame(false);
-    setShowGameDropdown(false);
-    setExistingVersions([]);
-    setVersionChoice("__new__");
-    setStatus("");
-  } catch (error) {
-    console.error("Failed to create game:", error);
-    setStatus("Failed to add new game.");
-  }
-};
+    if (!trimmedVersion) {
+      setStatus("Please enter a version.");
+      return;
+    }
+    const duplicate = existingVersions.some(
+      (version) =>
+        version.toLowerCase() === trimmedVersion.toLowerCase()
+    );
 
+    if (duplicate) {
+      setStatus("This version already exists.");
+      return;
+    }
+
+    setExistingVersions((prev) => [...prev, trimmedVersion]);
+
+    setVersionChoice(trimmedVersion);
+
+    setNewVersionName("");
+    setShowNewVersion(false);
+    setStatus("");
+  };
+
+  // Create an entirely new game
+  const handleCreateGame = async () => {
+    const trimmedTitle = newTitle.trim();
+    const trimmedPlatform = newPlatform.trim();
+
+    if (!trimmedTitle || !trimmedPlatform) {
+      setStatus("Please enter a game title and platform.");
+      return;
+    }
+
+    setStatus("Adding game...");
+
+    try {
+      const response = await fetch("/api/games", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          title: trimmedTitle,
+          platform: trimmedPlatform,
+        }),
+      });
+
+      const rawText = await response.text();
+      const data = rawText ? JSON.parse(rawText) : {};
+
+      if (!response.ok || data.error) {
+        setStatus(data.error || `Request failed (${response.status})`);
+        return;
+      }
+
+      const newGame = Array.isArray(data) ? data[0] : data;
+
+      if (!newGame?.id) {
+        setStatus("Failed to retrieve the new game.");
+        return;
+      }
+
+      setGames((prev) => [...prev, newGame]);
+
+      setSelectedTitle(newGame.title);
+      setGameSearch(newGame.title);
+
+      setPlatformChoice(newGame.platform || "Unknown");
+      setSelectedGame(newGame);
+
+      setNewTitle("");
+      setNewPlatform("");
+
+      setShowNewGame(false);
+      setShowNewPlatform(false);
+      setShowGameDropdown(false);
+
+      setStatus("");
+    } catch (error) {
+      console.error("Failed to create game:", error);
+      setStatus("Failed to add new game.");
+    }
+  };
+
+  // Add another platform to an existing game
+  const handleCreatePlatform = async () => {
+    const trimmedPlatform = newPlatformName.trim();
+
+    if (!selectedTitle) {
+      setStatus("Please select a game first.");
+      return;
+    }
+
+    if (!trimmedPlatform) {
+      setStatus("Please enter a platform.");
+      return;
+    }
+
+    // Prevent duplicate platforms
+    const duplicate = availablePlatforms.some(
+      (platform) =>
+        platform.toLowerCase() === trimmedPlatform.toLowerCase()
+    );
+
+    if (duplicate) {
+      setStatus("This platform already exists for this game.");
+      return;
+    }
+
+    setStatus("Adding platform...");
+
+    try {
+      const response = await fetch("/api/games", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          title: selectedTitle,
+          platform: trimmedPlatform,
+        }),
+      });
+
+      const rawText = await response.text();
+      const data = rawText ? JSON.parse(rawText) : {};
+
+      if (!response.ok || data.error) {
+        setStatus(data.error || `Request failed (${response.status})`);
+        return;
+      }
+
+      const newGame = Array.isArray(data) ? data[0] : data;
+
+      if (!newGame?.id) {
+        setStatus("Failed to retrieve the new platform.");
+        return;
+      }
+
+      setGames((prev) => [...prev, newGame]);
+
+      // Automatically select the newly created platform
+      setPlatformChoice(newGame.platform || trimmedPlatform);
+      setSelectedGame(newGame);
+
+      setNewPlatformName("");
+      setShowNewPlatform(false);
+
+      setStatus("");
+    } catch (error) {
+      console.error("Failed to add platform:", error);
+      setStatus("Failed to add platform.");
+    }
+  };
+
+  // Upload save
   const handleSubmit = async (event) => {
     event.preventDefault();
 
@@ -146,8 +399,8 @@ export default function UploadSave() {
       return;
     }
 
-    if (!isGameSelected) {
-      setStatus("Please select a game first.");
+    if (!selectedGame?.id) {
+      setStatus("Please select a game and platform.");
       return;
     }
 
@@ -156,208 +409,350 @@ export default function UploadSave() {
       return;
     }
 
-    const finalVersion =
-      versionChoice === "__new__" ? customVersion.trim() : versionChoice;
+    const finalVersion = versionChoice;
 
-    if (versionChoice === "__new__" && !finalVersion) {
-      setStatus("Please enter a new game version or choose an existing one.");
+    if (!finalVersion) {
+      setStatus("Please select or add a game version.");
       return;
     }
 
     setStatus("Uploading...");
 
     const formData = new FormData();
+
     formData.append("gameId", String(selectedGame.id));
     formData.append("userId", session.user.id);
     formData.append("description", description);
     formData.append("gameVersion", finalVersion);
     formData.append("file", file);
 
-    fetch("/api/saves", {
-      method: "POST",
-      headers: session?.access_token
-        ? { Authorization: `Bearer ${session.access_token}` }
-        : {},
-      body: formData,
-    })
-    .then((result) => result.json())
-    .then((data) => {
-      if (data.error) {
-        setStatus(data.error);
+    try {
+      const response = await fetch("/api/saves", {
+        method: "POST",
+        headers: session?.access_token
+          ? {
+              Authorization: `Bearer ${session.access_token}`,
+            }
+          : {},
+        body: formData,
+      });
+
+      const data = await response.json();
+
+      if (data.error || !response.ok) {
+        setStatus(data.error || "Failed to upload save.");
       } else {
         router.push("/games/" + selectedGame.id);
       }
-    })
-    .catch((error) => {
+    } catch (error) {
       console.error("Upload failed:", error);
       setStatus("Failed to upload save.");
-    });
+    }
   };
 
   return (
     <>
-    <Header/>
-    <main>
-      <form className="upload-form" onSubmit={handleSubmit}>
-        <h1>Upload Save</h1>
+      <Header />
 
-        <section className="upload-section">
-          <h2>Game</h2>
+      <main>
+        <form className="upload-form" onSubmit={handleSubmit}>
+          <h1>Upload Save</h1>
 
-          <div className="game-combobox">
-            <div className="game-search-row">
-              <input
-                type="text"
-                placeholder="Search game by title or platform..."
-                value={gameSearch}
-                onFocus={() => {
-                  if (!selectedGame) {
+          {/* GAME SELECTION */}
+          <section className="upload-section">
+            <h2>Game</h2>
+
+            <div className="game-combobox">
+              <div className="game-search-row">
+                <input
+                  type="text"
+                  placeholder="Search game by title..."
+                  value={gameSearch}
+                  onFocus={() => setShowGameDropdown(true)}
+                  onChange={(event) => {
+                    setGameSearch(event.target.value);
+
+                    setSelectedTitle("");
+                    setSelectedGame(null);
+                    setPlatformChoice("");
+
+                    setShowNewPlatform(false);
                     setShowGameDropdown(true);
-                  }
-                }}
-                onChange={(event) => {
-                  setGameSearch(event.target.value);
-                  setSelectedGame(null);
-                  setShowGameDropdown(true);
-                }}
-              />
-              <button
-                type="button"
-                className="secondary dropdown-toggle"
-                onClick={() => setShowGameDropdown((prev) => !prev)}
-                aria-label="Toggle game list"
-              >
-                {showGameDropdown ? "▲" : "▼"}
-              </button>
-            </div>
+                    setStatus("");
+                  }}
+                />
 
-            {showGameDropdown && !selectedGame && (
-              <div className="game-dropdown-list" role="listbox">
-                {filteredGames.map((game) => {
-                  return (
+                <button
+                  type="button"
+                  className="secondary dropdown-toggle"
+                  onClick={() =>
+                    setShowGameDropdown((prev) => !prev)
+                  }
+                  aria-label="Toggle game list"
+                >
+                  {showGameDropdown ? "▲" : "▼"}
+                </button>
+              </div>
+
+              {showGameDropdown && (
+                <div className="game-dropdown-list" role="listbox">
+                  {filteredGames.map((title) => (
                     <button
                       type="button"
                       className="secondary game-dropdown-option"
-                      key={game.id}
-                      onClick={() => handleSelectGame(game)}
+                      key={title}
+                      onClick={() => handleSelectTitle(title)}
                     >
-                      <span>{game.title}</span>
-                      <span className="muted">{game.platform || "Unknown"}</span>
+                      {title}
                     </button>
-                  );
-                })}
+                  ))}
 
-                {filteredGames.length === 0 && (
-                  <p className="muted dropdown-empty">No matching games found.</p>
-                )}
+                  {filteredGames.length === 0 && (
+                    <p className="muted dropdown-empty">
+                      No matching games found.
+                    </p>
+                  )}
+                </div>
+              )}
+            </div>
+
+            <button
+              type="button"
+              className="secondary"
+              onClick={() => {
+                setShowNewGame((prev) => {
+                  const next = !prev;
+
+                  if (next) {
+                    setSelectedTitle("");
+                    setSelectedGame(null);
+                    setPlatformChoice("");
+
+                    setGameSearch("");
+                    setShowGameDropdown(false);
+                    setShowNewPlatform(false);
+                  }
+
+                  return next;
+                });
+
+                setStatus("");
+              }}
+            >
+              {showNewGame ? "Cancel New Game" : "+ Add New Game"}
+            </button>
+
+            {showNewGame && (
+              <div className="new-game-box">
+                <input
+                  type="text"
+                  placeholder="New game title"
+                  value={newTitle}
+                  onChange={(event) =>
+                    setNewTitle(event.target.value)
+                  }
+                />
+
+                <input
+                  type="text"
+                  placeholder="Platform (e.g., PC, Switch, PS5)"
+                  value={newPlatform}
+                  onChange={(event) =>
+                    setNewPlatform(event.target.value)
+                  }
+                />
+
+                <button
+                  type="button"
+                  className="secondary"
+                  onClick={handleCreateGame}
+                >
+                  Save Game
+                </button>
               </div>
             )}
-          </div>
+          </section>
 
-          <button
-            type="button"
-            className="secondary"
-            onClick={() => {
-              setShowNewGame((prev) => {
-                const next = !prev;
-                if (next) {
-                  setSelectedGame(null);
-                  setShowGameDropdown(false);
-                }
-                return next;
-              });
-            }}
+          {/* PLATFORM SELECTION */}
+          <section
+            className={`upload-section ${
+              !selectedTitle ? "section-disabled" : ""
+            }`}
           >
-            {showNewGame ? "Cancel New Game" : "+ Add New Game"}
-          </button>
+            <h2>Platform</h2>
 
-          {showNewGame && (
-            <div className="new-game-box">
-              <input
-                type="text"
-                placeholder="New game title"
-                value={newTitle}
-                onChange={(event) => setNewTitle(event.target.value)}
-              />
-              <input
-                type="text"
-                placeholder="Platform (e.g., PC, Switch, PS5)"
-                value={newPlatform}
-                onChange={(event) => setNewPlatform(event.target.value)}
-              />
+            <div className="version-group">
+              <select
+                value={platformChoice}
+                disabled={!selectedTitle}
+                onChange={(event) =>
+                  handleSelectPlatform(event.target.value)
+                }
+              >
+                <option value="" disabled>
+                  Select platform...
+                </option>
+
+                {availablePlatforms.map((platform) => (
+                  <option key={platform} value={platform}>
+                    {platform}
+                  </option>
+                ))}
+              </select>
+
               <button
                 type="button"
                 className="secondary"
-                onClick={handleCreateGame}
+                disabled={!selectedTitle}
+                onClick={() => {
+                  setShowNewPlatform((prev) => !prev);
+                  setNewPlatformName("");
+                  setStatus("");
+                }}
               >
-                Save Game
+                {showNewPlatform
+                  ? "Cancel New Platform"
+                  : "+ Add New Platform"}
               </button>
+
+              {showNewPlatform && (
+                <div className="new-game-box">
+                  <input
+                    type="text"
+                    placeholder="New platform (e.g., Xbox, PS5)"
+                    value={newPlatformName}
+                    onChange={(event) =>
+                      setNewPlatformName(event.target.value)
+                    }
+                  />
+
+                  <button
+                    type="button"
+                    className="secondary"
+                    onClick={handleCreatePlatform}
+                  >
+                    Save Platform
+                  </button>
+                </div>
+              )}
             </div>
-          )}
-        </section>
+          </section>
 
-        <section className={`upload-section ${!isGameSelected ? "section-disabled" : ""}`}>
-          <h2>Version</h2>
+          
+          {/* VERSION SELECTION */}
+          <section
+            className={`upload-section ${
+              !isGameSelected ? "section-disabled" : ""
+            }`}
+          >
+            <h2>Version</h2>
 
-          <div className="version-group">
-            <select
-              value={versionChoice}
-              disabled={!isGameSelected}
-              onChange={(event) => setVersionChoice(event.target.value)}
-            >
-              {existingVersions.map((ver) => {
-                return (
-                  <option key={ver} value={ver}>
-                    {ver}
-                  </option>
-                );
-              })}
-              <option value="__new__">+ Enter new version...</option>
-            </select>
-
-            {versionChoice === "__new__" && (
-              <input
-                type="text"
-                placeholder="New game version (e.g., 1.0.4)"
-                value={customVersion}
+            <div className="version-group">
+              <select
+                value={versionChoice}
                 disabled={!isGameSelected}
-                onChange={(event) => setCustomVersion(event.target.value)}
-              />
+                onChange={(event) => {
+                  setVersionChoice(event.target.value);
+                  setStatus("");
+                }}
+              >
+                <option value="" disabled>
+                  Select version...
+                </option>
+
+                {existingVersions.map((version) => (
+                  <option key={version} value={version}>
+                    {version}
+                  </option>
+                ))}
+              </select>
+
+              <button
+                type="button"
+                className="secondary"
+                disabled={!isGameSelected}
+                onClick={() => {
+                  setShowNewVersion((prev) => !prev);
+                  setNewVersionName("");
+                  setStatus("");
+                }}
+              >
+                {showNewVersion
+                  ? "Cancel New Version"
+                  : "+ Add New Version"}
+              </button>
+
+              {showNewVersion && (
+                <div className="new-game-box">
+                  <input
+                    type="text"
+                    placeholder="New game version (e.g., 1.0.4)"
+                    value={newVersionName}
+                    onChange={(event) =>
+                      setNewVersionName(event.target.value)
+                    }
+                  />
+
+                  <button
+                    type="button"
+                    className="secondary"
+                    onClick={handleCreateVersion}
+                  >
+                    Save Version
+                  </button>
+                </div>
+              )}
+            </div>
+          </section>
+          
+
+          {/* FILE */}
+          <section
+            className={`upload-section ${
+              !isGameSelected ? "section-disabled" : ""
+            }`}
+          >
+            <h2>File</h2>
+
+            <input
+              type="text"
+              placeholder="Save description"
+              value={description}
+              disabled={!isGameSelected}
+              onChange={(event) =>
+                setDescription(event.target.value)
+              }
+              required
+            />
+
+            <input
+              type="file"
+              disabled={!isGameSelected}
+              onChange={(event) =>
+                setFile(event.target.files?.[0] || null)
+              }
+              required
+            />
+          </section>
+
+          {/* UPLOAD */}
+          <section
+            className={`upload-section ${
+              !isGameSelected ? "section-disabled" : ""
+            }`}
+          >
+            <h2>Upload</h2>
+
+            <button type="submit" disabled={!isGameSelected}>
+              Upload Save
+            </button>
+
+            {status && (
+              <p className="muted">{status}</p>
             )}
-          </div>
-        </section>
-
-        <section className={`upload-section ${!isGameSelected ? "section-disabled" : ""}`}>
-          <h2>File</h2>
-
-          <input
-            type="text"
-            placeholder="Save description"
-            value={description}
-            disabled={!isGameSelected}
-            onChange={(event) => setDescription(event.target.value)}
-            required
-          />
-
-          <input
-            type="file"
-            disabled={!isGameSelected}
-            onChange={(event) => setFile(event.target.files?.[0] || null)}
-            required
-          />
-        </section>
-
-        <section className={`upload-section ${!isGameSelected ? "section-disabled" : ""}`}>
-          <h2>Upload</h2>
-
-          <button type="submit" disabled={!isGameSelected}>
-            Upload Save
-          </button>
-
-          {status && <p className="muted">{status}</p>}
-        </section>
-      </form>
-    </main>
+          </section>
+        </form>
+      </main>
     </>
   );
 }

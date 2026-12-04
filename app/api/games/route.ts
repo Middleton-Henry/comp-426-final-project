@@ -1,4 +1,3 @@
-
 import { NextRequest } from "next/server";
 import { db } from "@/src/db/index";
 import { gamesTable, savesTable } from "@/src/db/schema";
@@ -28,6 +27,49 @@ export async function GET() {
 
     return Response.json(
       { error: "Failed to retrieve games." },
+      { status: 500 }
+    );
+  }
+}
+
+// POST /api/games
+export async function POST(request: NextRequest) {
+  try {
+    const body = await request.json();
+    const title = String(body.title || "").trim();
+    const platform = body.platform ? String(body.platform).trim() : null;
+
+    if (!title) {
+      return Response.json(
+        { error: "Title is required." },
+        { status: 400 }
+      );
+    }
+
+    const [created] = await db
+      .insert(gamesTable)
+      .values({
+        title: title,
+        platform: platform,
+      })
+      .returning({
+        id: gamesTable.id,
+        title: gamesTable.title,
+        platform: gamesTable.platform,
+      });
+
+    return Response.json(
+      {
+        ...created,
+        saveCount: 0,
+      },
+      { status: 201 }
+    );
+  } catch (error) {
+    console.error("POST /api/games:", error);
+
+    return Response.json(
+      { error: "Failed to create game." },
       { status: 500 }
     );
   }

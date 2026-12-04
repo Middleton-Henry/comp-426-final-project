@@ -20,6 +20,7 @@ export default function Header() {
     <header style={{ display: "flex", gap: "1rem", padding: "1rem" }}>
       <Link href="/">Home</Link>
       <Link href="/games">Games</Link>
+      <Link href="/upload">Upload</Link>
       <span style={{ marginLeft: "auto" }} />
       {loading ? null : session ? (
         <>

@@ -73,7 +73,7 @@ export default function BrowseGame() {
 
     fetch("/api/games/" + id + "/saves")
     .then((result) => result.json())
-    .then((result) => setSaves(result))
+    .then((result) => {setSaves(result)})
     .catch((error) => console.error("Failed to load saves:", error));
 
   }, [id]);

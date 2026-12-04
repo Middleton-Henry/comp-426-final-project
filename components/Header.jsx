@@ -4,6 +4,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
+import UserLink from "./UserLink";
 
 export default function Header() {
   const { session, profile, loading, signOut } = useAuth();
@@ -22,7 +23,8 @@ export default function Header() {
       <span style={{ marginLeft: "auto" }} />
       {loading ? null : session ? (
         <>
-          <span>{profile?.username ?? "..."}</span>
+          {profile?.username && <UserLink username={profile?.username} />}
+          {!profile?.username && "..."}
           <button onClick={handleSignOut}>Sign out</button>
         </>
       ) : (

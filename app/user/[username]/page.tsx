@@ -2,6 +2,7 @@
 
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import Header from "@/components/Header";
 
 export default function User() {
     const { username } = useParams();
@@ -16,8 +17,11 @@ export default function User() {
 
     return (
         <>
+        <Header />
         <main>
-            <h1>{userData}</h1>
+        <div className="game-header">
+          <h1>{userData}</h1>
+        </div>
         </main>
         </>
     );

@@ -13,6 +13,7 @@ export default function BrowseGames() {
   const router = useRouter();
 
   let [games, setGames] = useState([]);
+  let [searchParam, setSearchParam] = useState("");
 
   useEffect(() => {
     fetch("/api/games")
@@ -40,7 +41,6 @@ export default function BrowseGames() {
     });
     });
     return;
-  
   }
 
   return (
@@ -50,10 +50,16 @@ export default function BrowseGames() {
 
     <main>
       <h1>Games</h1>
-
+      <input 
+        type="text" 
+        placeholder="Search"
+        value={searchParam}
+        onChange={(t) => {setSearchParam(t.target.value)}}
+      />
       <div className="games-grid">
-        {games.map(({id, title, platform, saveCount}) => {
-          return (
+        {games.map(({id, title, platform, saveCount} : {id : number, title : string, platform : string, saveCount : number}) => {
+          if (title.toLowerCase().includes(searchParam.toLowerCase())) {
+            return (
             <div className="game-panel" key={id}>
 
               <div className="game-info" onClick={() => {router.push("/games/" + id)}}>
@@ -64,12 +70,8 @@ export default function BrowseGames() {
               <FavoriteStar id={id} />
             </div>
           );
-        })}
-
+        }})}
       </div>
-
-
-
     </main>
     </>
   );

@@ -2,8 +2,8 @@ import { NextRequest } from "next/server";
 import { db } from "@/src/db/index"
 
 // return data for user by id
-export async function GET(request: NextRequest, { params }: { params: { id: string } }) {
-    const {id} = await params;
+export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+    const { id } = await params;
     const data = await db.query.usersTable.findFirst({where: {id : id}});
     
     if (data == undefined) {

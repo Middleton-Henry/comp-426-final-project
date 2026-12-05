@@ -2,10 +2,12 @@ import { NextRequest } from "next/server";
 import { db } from "@/src/db/index"
 
 // return data for user by id
-export async function GET(request: NextRequest, { params }: { params: { userId: string, gameId: string } }) {
+export async function GET(request: NextRequest, { params }: { params: Promise<{ userId: string; gameId: string }> }) {
+    
+    
     const {userId, gameId} = await params;
 
-    console.log("hello there");
+    //console.log("hello there");
     
     const data = await db.query.favoritesTable.findFirst({where: 
         {
@@ -15,9 +17,5 @@ export async function GET(request: NextRequest, { params }: { params: { userId: 
     });
     
     
-    if (data == undefined) {
-        return Response.json({result: false})
-    } else {
-        return Response.json({result: true});
-    }
+    return Response.json({ result: data !== undefined });
 }

@@ -6,80 +6,6 @@ import { useEffect, useState } from "react";
 import { useAuth } from "@/context/AuthContext";
 import Link from "next/link";
 
-// Levenshtein search function (allows for typos)
-function levenshteinDistance(a, b) {
-  const matrix = Array.from(
-    { length: a.length + 1 },
-    () => Array(b.length + 1).fill(0)
-  );
-
-  for (let i = 0; i <= a.length; i++) matrix[i][0] = i;
-  for (let j = 0; j <= b.length; j++) matrix[0][j] = j;
-
-  for (let i = 1; i <= a.length; i++) {
-    for (let j = 1; j <= b.length; j++) {
-      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
-
-      matrix[i][j] = Math.min(
-        matrix[i - 1][j] + 1,
-        matrix[i][j - 1] + 1,
-        matrix[i - 1][j - 1] + cost
-      );
-    }
-  }
-
-  return matrix[a.length][b.length];
-}
-
-function fuzzyWordMatch(query, target) {
-  if (target.includes(query)) return true;
-
-  const distance = levenshteinDistance(query, target);
-
-  const maxDistance =
-    query.length <= 3 ? 1 :
-    query.length <= 6 ? 2 :
-    query.length <= 10 ? 3 : 4;
-
-  return distance <= maxDistance;
-}
-
-function fuzzyMatchScore(query, title) {
-  const normalizedQuery = query.toLowerCase().trim();
-  const normalizedTitle = title.toLowerCase().trim();
-
-  if (!normalizedQuery) return 0;
-
-  // Exact matches and ordinary partial matches rank highest.
-  if (normalizedTitle === normalizedQuery) return 0;
-  if (normalizedTitle.startsWith(normalizedQuery)) return 0.1;
-  if (normalizedTitle.includes(normalizedQuery)) return 0.2;
-
-  const queryWords = normalizedQuery.split(/\s+/);
-  const titleWords = normalizedTitle.split(/\s+/);
-
-  let totalScore = 0;
-
-  for (const queryWord of queryWords) {
-    let bestScore = Infinity;
-
-    for (const titleWord of titleWords) {
-      const distance = levenshteinDistance(queryWord, titleWord);
-      const score = distance / Math.max(queryWord.length, titleWord.length);
-
-      if (fuzzyWordMatch(queryWord, titleWord)) {
-        bestScore = Math.min(bestScore, score);
-      }
-    }
-
-    if (bestScore === Infinity) return Infinity;
-
-    totalScore += bestScore;
-  }
-
-  return totalScore / queryWords.length;
-}
-
 export default function UploadSave() {
   const router = useRouter();
   const { session } = useAuth();
@@ -114,21 +40,6 @@ export default function UploadSave() {
   const [file, setFile] = useState(null);
   const [status, setStatus] = useState("");
 
-  if(!session) {
-    return (
-      <>
-      <main>
-        <h1>You are NOT logged in, you silly goose!</h1>
-        <Link href="/login">Log in</Link>
-        <p></p>
-        <Link href="/signup">Sign up</Link>
-        <p></p>
-        <a href="https://www.youtube.com/watch?v=9lNZ_Rnr7Jc">A SPOOKY secret!!!</a>
-      </main>
-      </>
-    );
-  }
-
   // Load games
   useEffect(() => {
     fetch("/api/games")
@@ -156,60 +67,51 @@ export default function UploadSave() {
 
   // Load versions when game/platform changes
   useEffect(() => {
-  if (!selectedGame?.id) {
+    if (!selectedGame?.id) {
+      setExistingVersions([]);
+      setVersionChoice("");
+      setShowNewVersion(false);
+      setNewVersionName("");
+      return;
+    }
+
     setExistingVersions([]);
     setVersionChoice("");
     setShowNewVersion(false);
     setNewVersionName("");
-    return;
-  }
 
-  setExistingVersions([]);
-  setVersionChoice("");
-  setShowNewVersion(false);
-  setNewVersionName("");
-
-  fetch("/api/games/" + selectedGame.id + "/saves")
-    .then((result) => result.json())
-    .then((result) => {
-      if (!Array.isArray(result)) {
-        setExistingVersions([]);
-        return;
-      }
-
-      const versions = [];
-
-      for (const save of result) {
-        const ver = save.gameVersion ?? save.game_version;
-
-        if (ver && !versions.includes(ver)) {
-          versions.push(ver);
+    fetch("/api/games/" + selectedGame.id + "/saves")
+      .then((result) => result.json())
+      .then((result) => {
+        if (!Array.isArray(result)) {
+          setExistingVersions([]);
+          return;
         }
-      }
 
-      setExistingVersions(versions);
+        const versions = [];
 
-      // Automatically select the first existing version.
-      setVersionChoice(versions[0] || "");
-    })
-    .catch((error) => {
-      console.error("Failed to load game versions:", error);
-    });
-}, [selectedGame]);
+        for (const save of result) {
+          const ver = save.gameVersion ?? save.game_version;
 
-  // Filter game titles
-  const filteredGames = [
-      ...new Set(
-        games.map((game) => game.title)
-      ),
-    ]
-      .map((title) => ({
-        title,
-        score: fuzzyMatchScore(gameSearch, title),
-      }))
-      .filter((game) => game.score < Infinity)
-      .sort((a, b) => a.score - b.score)
-      .map((game) => game.title);
+          if (ver && !versions.includes(ver)) {
+            versions.push(ver);
+          }
+        }
+
+        setExistingVersions(versions);
+
+        // Automatically select the first existing version.
+        setVersionChoice(versions[0] || "");
+      })
+      .catch((error) => {
+        console.error("Failed to load game versions:", error);
+      });
+  }, [selectedGame]);
+
+  // Filter game titles (same simple search as the browse page)
+  const filteredGames = [...new Set(games.map((game) => game.title))].filter(
+    (title) => title.toLowerCase().includes(gameSearch.toLowerCase())
+  );
 
   // Select a game title
   const handleSelectTitle = (title) => {
@@ -466,6 +368,22 @@ export default function UploadSave() {
     }
   };
 
+  // Early return must come AFTER all hooks
+  if (!session) {
+    return (
+      <>
+        <main>
+          <h1>You are NOT logged in, you silly goose!</h1>
+          <Link href="/login">Log in</Link>
+          <p></p>
+          <Link href="/signup">Sign up</Link>
+          <p></p>
+          <a href="https://www.youtube.com/watch?v=9lNZ_Rnr7Jc">A SPOOKY secret!!!</a>
+        </main>
+      </>
+    );
+  }
+
   return (
     <>
       <Header />
@@ -654,7 +572,6 @@ export default function UploadSave() {
             </div>
           </section>
 
-          
           {/* VERSION SELECTION */}
           <section
             className={`upload-section ${
@@ -720,7 +637,6 @@ export default function UploadSave() {
               )}
             </div>
           </section>
-          
 
           {/* FILE */}
           <section

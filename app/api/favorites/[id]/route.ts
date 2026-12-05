@@ -3,22 +3,20 @@ import { db } from "@/src/db/index"
 import { gamesTable } from "@/src/db/schema";
 
 // return data for user by id
-export async function GET(request: NextRequest, { params }: { params: { id: string } }) {
+export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+    
+    
     const { id } = await params;
     const data = await db.query.usersTable.findFirst({
-        where: {id : id},
-        columns :{
-
-        },
+        where: { id: id },
         with: {
-            favorites: true
-        }
+            favorites: true,
+        },
     });
     
-    if (data == undefined) {
-        return Response.json({ error: "Error getting favorites." }, { status: 500 })
-    } else {
-        return Response.json(data);
+    if (data === undefined) {
+        return Response.json({ error: "Error getting favorites." }, { status: 500 });
     }
+    return Response.json(data);
 
 }

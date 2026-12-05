@@ -63,6 +63,7 @@ export default function BrowseGame() {
   let [platform, setPlatform] = useState("");
   let [saves, setSaves] = useState<any[]>([]);
   let [gameId, setGameId] = useState(-1);
+  let [searchParam, setSearchParam] = useState("");
 
 
   useEffect(() => {
@@ -94,28 +95,41 @@ export default function BrowseGame() {
         {gameId > 0 && <FavoriteStar id={gameId} />}
       </div>
 
+      
+
+      <input 
+        type="text" 
+        placeholder="Search"
+        value={searchParam}
+        onChange={(t) => {setSearchParam(t.target.value)}}
+      />
+
+
+
       <div className="saves-list">
         {saves.map(({id: saveId, description, userId, username, uploadDate, gameVersion, fileUrl}) => {
-          const authorName = username || userId;
-          return (
-            <div className="save-panel" key={saveId || description}>
-              <div className="save-info">
-                <h2>{description}</h2>
-                <p>
-                  Posted by{" "}
-                  {username ? <UserLink username={username} /> : authorName}{" "}
-                  @ {uploadDate} | Version {gameVersion}
-                </p>
-              </div>
+          
+          if ((description || "").toLowerCase().includes(searchParam.toLowerCase())) {
+            const authorName = username || userId;
+            return (
+              <div className="save-panel" key={saveId || description}>
+                <div className="save-info">
+                  <h2>{description}</h2>
+                  <p>
+                    Posted by{" "}
+                    {username ? <UserLink username={username} /> : authorName}{" "} @ {uploadDate} | Version {gameVersion}
+                  </p>
+                </div>
 
-              <button
-                className="secondary"
-                onClick={() => handleDownloadSave(fileUrl, `${description || "save"}-${saveId || "file"}`)}
-              >
-                Download
-              </button>
-            </div>
-          );
+                <button
+                  className="secondary"
+                  onClick={() => handleDownloadSave(fileUrl, `${description || "save"}-${saveId || "file"}`)}
+                >
+                  Download
+                </button>
+              </div>
+            );
+          }
         })}
       </div>
     </main>

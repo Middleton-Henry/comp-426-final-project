@@ -4,6 +4,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import GameLink from "@/components/GameLink";
 import Header from "@/components/Header";
+import { view } from "drizzle-orm/sqlite-core";
 
 export default function User() {
     const { username } = useParams();
@@ -97,12 +98,28 @@ export default function User() {
           <h1>{userData}</h1>
         </div>
         <div className="post-container">
+            {viewSaves && 
+            <>
             <div className="post-category-left">
                 <h3 className="post-category-text" onClick={() => setViewSaves(true)}>Uploads</h3>
+            </div>
+            <div className="post-category-right-unselected">
+                <h3 className="post-category-text-unselected" onClick={() => setViewSaves(false)}>Favorites</h3>
+            </div>
+
+            </>
+            }
+            
+            {!viewSaves && 
+            <>
+            <div className="post-category-left-unselected">
+                <h3 className="post-category-text-unselected" onClick={() => setViewSaves(true)}>Uploads</h3>
             </div>
             <div className="post-category-right">
                 <h3 className="post-category-text" onClick={() => setViewSaves(false)}>Favorites</h3>
             </div>
+            </>
+            }
         </div>
 
         {viewSaves &&

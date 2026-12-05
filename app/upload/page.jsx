@@ -4,6 +4,7 @@ import Header from "@/components/Header";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/context/AuthContext";
+import Link from "next/link";
 
 // Levenshtein search function (allows for typos)
 function levenshteinDistance(a, b) {
@@ -112,6 +113,21 @@ export default function UploadSave() {
   const [description, setDescription] = useState("");
   const [file, setFile] = useState(null);
   const [status, setStatus] = useState("");
+
+  if(!session) {
+    return (
+      <>
+      <main>
+        <h1>You are NOT logged in, you silly goose!</h1>
+        <Link href="/login">Log in</Link>
+        <p></p>
+        <Link href="/signup">Sign up</Link>
+        <p></p>
+        <a href="https://www.youtube.com/watch?v=9lNZ_Rnr7Jc">A SPOOKY secret!!!</a>
+      </main>
+      </>
+    );
+  }
 
   // Load games
   useEffect(() => {

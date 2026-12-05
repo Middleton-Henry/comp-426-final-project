@@ -4,16 +4,28 @@ import { supabase } from "@/lib/supabase";
 
 export default function FavoriteStar({id}: {id: number}) {
     const [favorited, setFavorited] = useState<boolean>(false);
+    const [loading, setLoading] = useState(true);
+    const [active, setActive] = useState(false);
+    
 
     useEffect(() => {
         supabase.auth.getSession().then(({data}) => {
             if(!data.session) {
+                setActive(false)
                 return -1;
             }
             return data.session.user.id;
-        }).then((userId) => fetch("../api/favorited/" + userId + "/" + id)
+        }).then((userId) => {
+            if(Number(userId) < 0) {
+                return;
+            }
+            fetch("../api/favorited/" + userId + "/" + id)
         .then((result) => result.json())
-        .then(({result}) => setFavorited(result)))
+        .then(({result}) => {
+            setFavorited(result);
+            setLoading(false);
+            setActive(true);
+        })})
     }, []);
 
     const toggleFavorite = (gId : number) => {
@@ -39,6 +51,7 @@ export default function FavoriteStar({id}: {id: number}) {
 
     return (
         <>
+        {(!loading && active) &&  <>
         {favorited && 
           <button
             className="favorite-button"
@@ -55,6 +68,8 @@ export default function FavoriteStar({id}: {id: number}) {
           title="Favorite">
           ☆
         </button>
+        }
+        </>
         }
         </>
     );

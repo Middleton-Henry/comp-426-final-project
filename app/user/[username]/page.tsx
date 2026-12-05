@@ -6,6 +6,22 @@ import GameLink from "@/components/GameLink";
 import Header from "@/components/Header";
 import { view } from "drizzle-orm/sqlite-core";
 
+function formatUploadDate(dateString: string) {
+  if (!dateString) return "Unknown date";
+
+  const date = new Date(dateString);
+
+  if (isNaN(date.getTime())) return "Unknown date";
+
+  return new Intl.DateTimeFormat("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  }).format(date);
+}
+
 export default function User() {
     const { username } = useParams();
 
@@ -133,7 +149,7 @@ export default function User() {
                         <p>
                           For{" "}
                           {id ? <GameLink id={id} name={title} /> : gameName}{" "}
-                          @ {uploadDate} | Version {gameVersion}
+                          @ {formatUploadDate(uploadDate)} | Version {gameVersion}
                         </p>
                       </div>
         

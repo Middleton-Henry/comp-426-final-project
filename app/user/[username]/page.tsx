@@ -116,7 +116,7 @@ export default function User() {
                         <p>
                           For{" "}
                           {id ? <GameLink id={id} name={title} /> : gameName}{" "}
-                          @ {uploadDate} | Version {gameVersion}\
+                          @ {uploadDate} | Version {gameVersion}
                         </p>
                       </div>
         

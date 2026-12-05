@@ -2,6 +2,7 @@
 
 import Header from "@/components/Header";
 import UserLink from "@/components/UserLink";
+import FavoriteStar from "@/components/FavoriteStar";
 
 
 import { useParams, useRouter } from "next/navigation";
@@ -61,11 +62,14 @@ export default function BrowseGame() {
   let [title, setTitle] = useState("");
   let [platform, setPlatform] = useState("");
   let [saves, setSaves] = useState<any[]>([]);
+  let [gameId, setGameId] = useState(-1);
+
 
   useEffect(() => {
     fetch("/api/games/" + id)
     .then((result) => result.json())
-    .then(({title, platform}) => {
+    .then(({id, title, platform}) => {
+      setGameId(id);
       setTitle(title);
       setPlatform(platform);
     })
@@ -87,14 +91,7 @@ export default function BrowseGame() {
           <h1>{title}</h1>
           <p className="muted">Platform: {platform || "Unknown"}</p>
         </div>
-
-        <button
-          className="favorite-button"
-          onClick={() => {console.log(title + " has been favorited")}}
-          aria-label={"Favorite " + title}
-          title="Favorite">
-          ☆
-        </button>
+        {gameId > 0 && <FavoriteStar id={gameId} />}
       </div>
 
       <div className="saves-list">

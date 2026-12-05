@@ -1,6 +1,7 @@
 "use client"
 
 import Header from "@/components/Header";
+import FavoriteStar from "@/components/FavoriteStar";
 import { supabase } from "@/lib/supabase";
 
 
@@ -60,20 +61,7 @@ export default function BrowseGames() {
                 <p>Platform: {platform || "Unknown"}</p>
                 <p>{saveCount} save files</p>
               </div>
-
-              <button
-                className="favorite-button"
-
-                  onClick={() => {
-                    console.log({title} + "has been favorited");
-                    toggleFavorite(id);
-                  }}
-
-                aria-label={"Favorite " + title} title="Favorite">☆
-              </button>
-
-
-
+              <FavoriteStar id={id} />
             </div>
           );
         })}
